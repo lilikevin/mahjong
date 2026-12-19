@@ -1,10 +1,10 @@
-const C='mj-v20-v2.0.29';
+const C='mj-v20-v2.0.30';
 const A=[
-  './','index.html','app.html','app.js?v=2.0.29','app.css?v=2.0.29',
-  'mj-core.js?v=2.0.29','engine.js?v=2.0.29','engine2.js?v=2.0.29',
-  'engine4.js?v=2.0.29','engine_hk.js?v=2.0.29','engine_wild.js?v=2.0.29',
-  'wild-worker.js?v=2.0.29','manifest.json?v=2.0.29','version.json','sw.js',
-  'icon-192.png?v=2.0.29','icon-512.png?v=2.0.29'
+  './','index.html','app.html','app.js?v=2.0.30','app.css?v=2.0.30',
+  'mj-core.js?v=2.0.30','engine.js?v=2.0.30','engine2.js?v=2.0.30',
+  'engine4.js?v=2.0.30','engine_hk.js?v=2.0.30','engine_wild.js?v=2.0.30',
+  'wild-worker.js?v=2.0.30','manifest.json?v=2.0.30','version.json','sw.js',
+  'icon-192.png?v=2.0.30','icon-512.png?v=2.0.30'
 ];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('mj-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

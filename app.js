@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 if(!window.MJ){const a=document.getElementById('app');if(a)a.textContent='計番引擎未能載入，請確認 engine.js 已上傳。';return;}
-const APP_VERSION='2.0.29';
+const APP_VERSION='2.0.30';
 const DEV_IG='kevinli999';
 let M=window.MJ;
 const KEY='mj_v2_full_merge_1';
@@ -63,8 +63,10 @@ const defState=()=>({game:null,avatars:DEFAULT_AVATARS.slice(),playersReady:fals
   c.kongKeep=Object.assign({1:false,2:false,3:false,4:true},c.kongKeep||{});
   c.useSegment=true; c.wizard=false; c.largeFont=!!c.largeFont; c.useShortAnim=c.useShortAnim!==false;
   if(s.game!=='tw'&&s.game!=='hk'&&s.game!=='wild') s.game=(s.history&&s.history.length)?'tw':null;
-  s.names=[0,1,2,3].map(i=>String((s.names||[])[i]||('玩家'+(i+1))).slice(0,10));
-  s.avatars=[0,1,2,3].map(i=>PLAYER_EMOJIS.includes((j.avatars||[])[i])?j.avatars[i]:DEFAULT_AVATARS[i]);
+  const rosterSize=Math.max(4,Math.min(100,Array.isArray(s.names)?s.names.length:0));
+  s.names=Array.from({length:rosterSize},(_,i)=>String((s.names||[])[i]||('玩家'+(i+1))).slice(0,10));
+  s.avatars=Array.from({length:rosterSize},(_,i)=>PLAYER_EMOJIS.includes((j.avatars||[])[i])?j.avatars[i]:DEFAULT_AVATARS[i%DEFAULT_AVATARS.length]);
+  if(!Array.isArray(s.seat)||s.seat.length!==4||new Set(s.seat).size!==4||s.seat.some(p=>!Number.isInteger(p)||p<0||p>=rosterSize))s.seat=[0,1,2,3];
   s.playersReady=typeof j.playersReady==='boolean'?j.playersReady:!!(s.history&&s.history.length);
   return s;
 }
@@ -199,13 +201,13 @@ function hkRon(f){
 }
 function hkShare(f){ return Math.round(hkRon(f)*S.cfg.hk.ratio); }
 function settleHK(ws){
-  const d=[0,0,0,0];
+  const d=Array(S.names.length).fill(0);
   ws.forEach(w=>{
     const f=w.total, ron=hkRon(f), sh=hkShare(f);
     if(w.qiang&&!w.self){ d[w.disc]-=3*sh; d[w.p]+=3*sh; }
     else if(w.self){
       if(w.bao!=null&&w.bao!==w.p){ d[w.bao]-=3*sh; d[w.p]+=3*sh; }
-      else [0,1,2,3].forEach(q=>{ if(q!==w.p){ d[q]-=sh; d[w.p]+=sh; } });
+      else S.seat.forEach(q=>{ if(q!==w.p){ d[q]-=sh; d[w.p]+=sh; } });
     } else { d[w.disc]-=ron; d[w.p]+=ron; }
   });
   return d;
@@ -219,8 +221,8 @@ function instList(){
 function instAmt(I){ const o=S.cfg.instAmts[pkey()]||{}; return o[I.id]!=null&&!isNaN(o[I.id])?+o[I.id]:I.amt; }
 const money=n=>(n>0?'+':'')+n;
 const copyL=l=>l.map(r=>({from:r.from,to:r.to,amt:r.amt,k:r.k}));
-function balances(){ const b=[0,0,0,0]; S.history.forEach(r=>r.deltas.forEach((d,i)=>b[i]+=d)); return b; }
-function pendingBal(){ const b=[0,0,0,0]; S.ledger.forEach(r=>{ b[r.to]+=r.amt; b[r.from]-=r.amt; }); return b; }
+function balances(){ const b=Array(S.names.length).fill(0); S.history.forEach(r=>r.deltas.forEach((d,i)=>{if(i<b.length)b[i]+=d;})); return b; }
+function pendingBal(){ const b=Array(S.names.length).fill(0); S.ledger.forEach(r=>{ b[r.to]+=r.amt; b[r.from]-=r.amt; }); return b; }
 function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.className='show'; setTimeout(()=>{e.className='';},2200); }
 
 function isApple(){
@@ -485,13 +487,13 @@ async function doUpgrade(){
 function mkTxns(ws,dealer,streak){
   const bonus=1+2*streak, bf=baseFan(), fv=S.cfg.fanValue, tx=[];
   ws.forEach(w=>{
-    const payers=w.self?[0,1,2,3].filter(i=>i!==w.p):[w.disc];
+    const payers=w.self?S.seat.filter(i=>i!==w.p):[w.disc];
     payers.forEach(q=>{ const ap=(q===dealer||w.p===dealer); const fan=w.total+(ap?bonus:0); tx.push({w:w.p,l:q,amt:Math.round((bf+fan)*(w.mult||1)*fv),d:{bf:bf,pat:w.total,df:ap?1:0,sf:ap?2*streak:0,mult:w.mult||1,fv:fv}}); });
   });
   return tx;
 }
 function applyHand(ledger,txns,win){
-  const L=copyL(ledger), cash=[0,0,0,0], ev=[], keep=[], handled={};
+  const L=copyL(ledger), cash=Array(S.names.length).fill(0), ev=[], keep=[], handled={};
   const has=(w,l)=>txns.find(t=>t.w===w&&t.l===l);
   L.forEach(r=>{
     const dir=has(r.to,r.from), rev=has(r.from,r.to);
@@ -509,9 +511,9 @@ function applyHand(ledger,txns,win){
 }
 window.MJ_LA={applyHand};
 function instDeltas(ins,fv){
-  const d=[0,0,0,0], amt=ins.amt*fv;
-  if(ins.mode==='all'){ [0,1,2,3].forEach(i=>{ if(i!==ins.payee){ d[i]-=amt; d[ins.payee]+=amt; } }); }
-  else if(ins.mode==='payall'){ [0,1,2,3].forEach(i=>{ if(i!==ins.payer){ d[ins.payer]-=amt; d[i]+=amt; } }); }
+  const d=Array(S.names.length).fill(0), amt=ins.amt*fv;
+  if(ins.mode==='all'){ S.seat.forEach(i=>{ if(i!==ins.payee){ d[i]-=amt; d[ins.payee]+=amt; } }); }
+  else if(ins.mode==='payall'){ S.seat.forEach(i=>{ if(i!==ins.payer){ d[ins.payer]-=amt; d[i]+=amt; } }); }
   else if(ins.mode==='burn'){ d[ins.payer]-=amt; }
   else { d[ins.payer]-=amt; d[ins.payee]+=amt; }
   return d;
@@ -912,13 +914,13 @@ function openPlayerSetup(){
 function isNameField(el){return !!(el&&el.dataset&&el.dataset.playerName!=null&&playerDraft);}
 function nameFieldFocus(el){
   if(!isNameField(el))return;
-  const p=+el.dataset.playerName;if(!Number.isInteger(p)||p<0||p>3||nameEdits.has(p))return;
+  const p=+el.dataset.playerName;if(!Number.isInteger(p)||p<0||p>=playerDraft.names.length||nameEdits.has(p))return;
   const prior=String(el.value||playerDraft.names[p]||S.names[p]||('玩家'+(p+1))).trim();
   nameEdits.set(p,{prior});el.value='';el.placeholder='輸入玩家名稱…';
 }
 function settleNameField(el){
   if(!isNameField(el))return;
-  const p=+el.dataset.playerName;if(!Number.isInteger(p)||p<0||p>3)return;
+  const p=+el.dataset.playerName;if(!Number.isInteger(p)||p<0||p>=playerDraft.names.length)return;
   const edit=nameEdits.get(p),typed=String(el.value||'').trim().slice(0,10);
   const value=typed||(edit?edit.prior:String(playerDraft.names[p]||S.names[p]||('玩家'+(p+1))).trim());
   playerDraft.names[p]=value;el.value=value;nameEdits.delete(p);
@@ -927,16 +929,17 @@ function readPlayerNames(){if(playerDraft)document.querySelectorAll('[data-playe
 function viewPlayers(){
   if(!playerDraft)openPlayerSetup();const d=playerDraft;
   let h='<h3>四位玩家</h3><p class="hint">點入名稱會自動清空供修改；沒有輸入便還原原名。選擇 emoji 即可，不需要上傳頭像。</p>';
-  for(let p=0;p<4;p++){
-    h+='<div class="card"><div class="zl">玩家 '+(p+1)+'</div><label>名稱<input type="text" maxlength="10" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="輸入玩家名稱…" data-player-name="'+p+'" data-chg="playerName" data-p="'+p+'" value="'+esc(d.names[p])+'"></label>';
+  for(let q=0;q<4;q++){
+    const p=d.seat[q];
+    h+='<div class="card"><div class="zl">'+WIND[q]+'位玩家</div><label>名稱<input type="text" maxlength="10" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="輸入玩家名稱…" data-player-name="'+p+'" data-chg="playerName" data-p="'+p+'" value="'+esc(d.names[p])+'"></label>';
     h+='<label>Emoji<select data-chg="playerAvatar" data-p="'+p+'">'+PLAYER_EMOJIS.map(e=>'<option value="'+e+'"'+(d.avatars[p]===e?' selected':'')+'>'+e+'</option>').join('')+'</select></label></div>';
   }
   h+='<h3>座位安排</h3><div class="grid2">';
-  for(let q=0;q<4;q++)h+='<label>'+WIND[q]+'位<select data-chg="playerSeat" data-s="'+q+'">'+[0,1,2,3].map(p=>'<option value="'+p+'"'+(d.seat[q]===p?' selected':'')+'>'+esc(d.avatars[p])+' '+esc(d.names[p])+'</option>').join('')+'</select></label>';
+  for(let q=0;q<4;q++)h+='<label>'+WIND[q]+'位<select data-chg="playerSeat" data-s="'+q+'">'+d.names.map((name,p)=>'<option value="'+p+'"'+(d.seat[q]===p?' selected':'')+'>'+esc(d.avatars[p])+' '+esc(name)+(d.seat.includes(p)?'':' (替補)')+'</option>').join('')+'</select></label>';
   h+='</div><label>莊家座位<select data-chg="playerDealer">'+Array.from(WIND).map((w,i)=>'<option value="'+i+'"'+(d.dealerSeat===i?' selected':'')+'>'+w+'</option>').join('')+'</select></label>';
   return h+'<div class="btnrow"><button class="primary" data-act="savePlayers">確認並返回牌桌</button>'+(S.playersReady?'<button data-act="cancelPlayers">取消修改</button>':'<button data-act="toChooser">返回玩法選擇</button>')+'</div>';
 }
-function savePlayerSetup(){readPlayerNames();const d=playerDraft;if(!d)return false;const names=d.names.map((n,p)=>String(n).trim().slice(0,10)||S.names[p]||('玩家'+(p+1)));if(new Set(names).size!==4){toast('請使用不同玩家名稱，以免記錯');return false;}if(new Set(d.seat).size!==4||d.seat.some(p=>!Number.isInteger(p)||p<0||p>3)){toast('四個座位必須分配不同玩家');return false;}S.names=names;S.avatars=d.avatars.map((e,p)=>PLAYER_EMOJIS.includes(e)?e:DEFAULT_AVATARS[p]);S.seat=d.seat.slice();S.dealerSeat=d.dealerSeat;if(S.history.length===0)S.startDealerPid=S.seat[S.dealerSeat];S.playersReady=true;playerDraft=null;nameEdits.clear();setTab('table');toast('玩家設定已儲存');return true;}
+function savePlayerSetup(){readPlayerNames();const d=playerDraft;if(!d)return false;const names=d.names.map((n,p)=>String(n).trim().slice(0,10)||S.names[p]||('玩家'+(p+1)));if(new Set(names.map(n=>n.toLocaleLowerCase())).size!==names.length){toast('請使用不同玩家名稱，以免記錯');return false;}if(new Set(d.seat).size!==4||d.seat.some(p=>!Number.isInteger(p)||p<0||p>=names.length)){toast('四個座位必須分配不同玩家');return false;}S.names=names;S.avatars=d.avatars.map((e,p)=>PLAYER_EMOJIS.includes(e)?e:DEFAULT_AVATARS[p%DEFAULT_AVATARS.length]);S.seat=d.seat.slice();S.dealerSeat=d.dealerSeat;if(S.history.length===0)S.startDealerPid=S.seat[S.dealerSeat];S.playersReady=true;playerDraft=null;nameEdits.clear();setTab('table');toast('玩家設定已儲存');return true;}
 function recordLabel(r,idx){
   const no='#'+(idx+1);
   const name=p=>(S.names&&S.names[p])||('玩家'+(Number(p)+1));
@@ -1586,24 +1589,24 @@ function viewInstantControls(){
   h+='<h3>即時籌碼 / 罰則</h3>'+(lastUndo&&lastUndo.kind==='instant'?'<div class="note">'+esc(lastEntryMessage)+' <button class="danger" data-act="delInst" data-id="'+esc(lastUndo.id)+'">撤銷 '+esc(lastUndo.label)+'</button></div>':'')+'<p class="hint">這類籌碼即時收付'+(isHK()?'':',不受拉、踢半影響')+'。金額可直接修改,數字 0 的項目請自行填寫。</p>';
   const lst=instList(); let I=lst.find(x=>x.id===inst.id);
   if(!I){ I=lst[0]; inst.id=I.id; inst.mode=I.mode; }
-  if(inst.payee==null) inst.payee=S.seat[0];
-  if(inst.payer==null) inst.payer=S.seat[1];
+  if(!S.seat.includes(inst.payee)) inst.payee=S.seat[0];
+  if(!S.seat.includes(inst.payer)) inst.payer=S.seat[1];
   const baseAmt=S.cfg.fanValue*baseFan();
   h+='<div class="grid2"><label>項目<select data-chg="instId">'+lst.map(x=>'<option value="'+x.id+'"'+(x.id===inst.id?' selected':'')+'>'+x.name+'</option>').join('')+'</select></label>';
   h+='<label>金額(每份)<input type="number" step="any" data-chg="instAmt" value="'+instAmt(I)+'"></label>';
   h+='<label>模式<select data-chg="instMode"><option value="all"'+(inst.mode==='all'?' selected':'')+'>其餘三家付給收款人</option><option value="one"'+(inst.mode==='one'?' selected':'')+'>單一付款人付給單一收款人</option><option value="payall"'+(inst.mode==='payall'?' selected':'')+'>付款人付給其餘三家</option><option value="burn"'+(inst.mode==='burn'?' selected':'')+'>付款人扣分(不加給他家)</option></select></label>';
   h+='<label>倍數<select data-chg="instMult">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(inst.mult===n?' selected':'')+'>×'+n+'</option>').join('')+'</select></label>';
-  if(inst.mode==='all'||inst.mode==='one') h+='<label>收款人<select data-chg="instPayee">'+[0,1,2,3].map(p=>'<option value="'+p+'"'+(inst.payee===p?' selected':'')+'>'+nm(p)+'</option>').join('')+'</select></label>';
-  if(inst.mode!=='all') h+='<label>付款人<select data-chg="instPayer">'+[0,1,2,3].map(p=>'<option value="'+p+'"'+(inst.payer===p?' selected':'')+'>'+nm(p)+'</option>').join('')+'</select></label>';
+  if(inst.mode==='all'||inst.mode==='one') h+='<label>收款人<select data-chg="instPayee">'+S.seat.map(p=>'<option value="'+p+'"'+(inst.payee===p?' selected':'')+'>'+nm(p)+'</option>').join('')+'</select></label>';
+  if(inst.mode!=='all') h+='<label>付款人<select data-chg="instPayer">'+S.seat.map(p=>'<option value="'+p+'"'+(inst.payer===p?' selected':'')+'>'+nm(p)+'</option>').join('')+'</select></label>';
   h+='</div>'+(I.plusBase?'<p class="hint">此項目另加底 $'+baseAmt+'。</p>':'')+'<div class="btnrow"><button data-act="instSave">記錄:'+esc(I.name)+(inst.mult>1?' ×'+inst.mult:'')+'</button></div>';
   return h;
 }
 
 function validLedgerSnapshot(rows){
-  return Array.isArray(rows)&&rows.every(r=>r&&Number.isInteger(r.from)&&r.from>=0&&r.from<4&&Number.isInteger(r.to)&&r.to>=0&&r.to<4&&Number.isFinite(r.amt));
+  return Array.isArray(rows)&&rows.every(r=>r&&Number.isInteger(r.from)&&r.from>=0&&r.from<S.names.length&&Number.isInteger(r.to)&&r.to>=0&&r.to<S.names.length&&Number.isFinite(r.amt));
 }
 function ledgerFigures(rows){
-  const incoming=[0,0,0,0],outgoing=[0,0,0,0];
+  const incoming=Array(S.names.length).fill(0),outgoing=Array(S.names.length).fill(0);
   rows.forEach(r=>{incoming[r.to]+=r.amt;outgoing[r.from]+=r.amt;});
   return {incoming,outgoing,net:incoming.map((n,p)=>n-outgoing[p])};
 }
@@ -1619,9 +1622,9 @@ function finalizeFinancialSnapshots(){
 }
 function historyFinancials(index){
   const r=S.history[index];
-  const cash=[0,1,2,3].map(p=>Number.isFinite((r.deltas||[])[p])?r.deltas[p]:0);
+  const cash=S.names.map((_,p)=>Number.isFinite((r.deltas||[])[p])?r.deltas[p]:0);
   const mode=r.financeMode||S.game;
-  if(mode==='hk')return {complete:true,cash,total:cash.slice(),pending:[0,0,0,0],receivableChange:[0,0,0,0],payableChange:[0,0,0,0],mode};
+  if(mode==='hk')return {complete:true,cash,total:cash.slice(),pending:cash.map(()=>0),receivableChange:cash.map(()=>0),payableChange:cash.map(()=>0),mode};
   const before=r.ledgerBefore,next=S.history[index+1];
   let after=r.ledgerAfter;
   if(!validLedgerSnapshot(after)){
@@ -1637,7 +1640,7 @@ function historyFinancials(index){
 function historyMoneyHtml(index){
   const f=historyFinancials(index);
   let h='<div class="hint">本局淨變動（完成後總額 − 開始前總額）</div><div class="prev">';
-  h+=S.seat.map(p=>{
+  h+=S.names.map((_,p)=>p).filter(p=>S.seat.includes(p)||f.cash[p]!==0||(f.complete&&f.total[p]!==0)).map(p=>{
     const value=f.complete?f.total[p]:null;
     let cell='<div><small>'+playerLabel(p)+'</small><b'+(value==null?'':' class="'+(value>=0?'pos':'neg')+'"')+'>'+(value==null?'—':money(value))+'</b>';
     cell+='<small style="display:block">已收付 '+money(f.cash[p])+'</small>';
@@ -1647,7 +1650,7 @@ function historyMoneyHtml(index){
   if(!f.complete)h+='<div class="warn">舊紀錄缺少拉數快照，無法確認本局總淨變動；小字只顯示已收付，未假設未結算金額為 0。</div>';
   else if(f.mode!=='hk'){
     h+='<div class="hint">未結算變動為本筆記錄造成的拉數淨額變化，包含新增、結清、踢半等；不是目前累計拉數。</div>';
-    const both=[0,1,2,3].filter(p=>f.receivableChange[p]!==0&&f.payableChange[p]!==0);
+    const both=S.names.map((_,p)=>p).filter(p=>f.receivableChange[p]!==0&&f.payableChange[p]!==0);
     if(both.length)h+='<div class="hint">'+both.map(p=>playerLabel(p)+'：未收拉變動 '+money(f.receivableChange[p])+'／未付拉變動 '+money(f.payableChange[p])).join('；')+'</div>';
   }
   return h;
@@ -1726,16 +1729,16 @@ function editFloor(){
 }
 function canEditRec(idx){
   const r=S.history[idx];
-  return !!r&&r.kind==='win'&&idx>=editFloor()&&!!r.before&&validLedgerSnapshot(r.ledgerBefore)&&(r.financeMode||S.game)===S.game;
+  return !!r&&r.kind==='win'&&idx>=editFloor()&&!!r.before&&!(S.names.length>4&&!Array.isArray(r.before.seat))&&validLedgerSnapshot(r.ledgerBefore)&&(r.financeMode||S.game)===S.game;
 }
 function editWinners(){
-  const r=S.history[editRec.idx],out=[],seen={};
+  const r=S.history[editRec.idx],eligible=r.before?.seat||S.seat,out=[],seen={};
   for(let i=0;i<editRec.winners.length;i++){
     const e=editRec.winners[i],o=r.winners[i];
-    if(!S.seat.includes(e.p))return {err:'請選擇食糊者'};
+    if(!eligible.includes(e.p))return {err:'請選擇本局在席玩家'};
     if(seen[e.p])return {err:'同一位玩家不能重複食糊'};
     seen[e.p]=1;
-    if(!e.self&&(!S.seat.includes(e.disc)||e.disc===e.p))return {err:'出銃者不能是食糊者本人'};
+    if(!e.self&&(!eligible.includes(e.disc)||e.disc===e.p))return {err:'出銃者不能是食糊者本人'};
     const w=JSON.parse(JSON.stringify(o));
     w.p=e.p;w.self=!!e.self;w.disc=e.self?null:e.disc;
     if(e.total!==o.total){
@@ -1752,13 +1755,16 @@ function editWinners(){
   return {ws:out};
 }
 function replayFrom(k,newW){
-  const sv={ds:S.dealerSeat,st:S.streak,w:S.wind,l:S.ledger,cfg:S.cfg};
+  const sv={ds:S.dealerSeat,st:S.streak,w:S.wind,l:S.ledger,cfg:S.cfg,seat:S.seat};
   try{
     const b0=S.history[k];
     S.dealerSeat=b0.before.dealerSeat;S.streak=b0.before.streak;S.wind=b0.before.wind;
+    if(Array.isArray(b0.before.seat)&&b0.before.seat.length===4)S.seat=b0.before.seat.slice();
     let ledger=copyL(b0.ledgerBefore);const recs=[];let warn=0;
     for(let i=k;i<S.history.length;i++){
-      const o=S.history[i],r=JSON.parse(JSON.stringify(o)),dealer=dealerPid();S.cfg=o.rulesSnapshot?JSON.parse(JSON.stringify(o.rulesSnapshot)):sv.cfg;pickM();
+      const o=S.history[i],r=JSON.parse(JSON.stringify(o));
+      if(Array.isArray(o.before?.seat)&&o.before.seat.length===4)S.seat=o.before.seat.slice();
+      const dealer=dealerPid();S.cfg=o.rulesSnapshot?JSON.parse(JSON.stringify(o.rulesSnapshot)):sv.cfg;pickM();
       r.before=before();r.dealer=dealer;r.streak=S.streak;r.wind=S.wind;
       r.ledgerBefore=copyL(ledger);delete r.ledgerAfter;delete r.financeSchema;r.financePending=true;
       if(r.kind==='win'){
@@ -1782,7 +1788,7 @@ function replayFrom(k,newW){
       }else if(r.kind==='draw'){
         if(isHK())advance(false);else advance(S.cfg.drawKeeps,true);
       }else if(r.kind==='settle'&&(r.events||[]).length){
-        const del=[0,0,0,0];let evs=[];
+        const del=Array(S.names.length).fill(0);let evs=[];
         if(r.name==='結清全部拉數'){
           ledger.forEach(x=>{del[x.from]-=x.amt;del[x.to]+=x.amt;evs.push({t:'settle',from:x.from,to:x.to,amt:x.amt});});
           ledger=[];
@@ -1799,26 +1805,27 @@ function replayFrom(k,newW){
       recs.push(r);
     }
     return {recs:recs,dealerSeat:S.dealerSeat,streak:S.streak,wind:S.wind,ledger:ledger,warn:warn};
-  }finally{S.dealerSeat=sv.ds;S.streak=sv.st;S.wind=sv.w;S.ledger=sv.l;S.cfg=sv.cfg;pickM();}
+  }finally{S.dealerSeat=sv.ds;S.streak=sv.st;S.wind=sv.w;S.ledger=sv.l;S.cfg=sv.cfg;S.seat=sv.seat;pickM();}
 }
 function editModalHtml(){
   const sel=(opts,cur,attrs)=>'<select '+attrs+' style="width:100%">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  const eligible=S.history[editRec.idx].before?.seat||S.seat;
   let h='<div class="modal" data-act="editClose"><div class="mbox editbox" data-act="noop"><h3>修改 #'+(editRec.idx+1)+' 並重算</h3>';
   editRec.winners.forEach((e,i)=>{
     h+='<div class="card"><div class="zl">食糊者 '+(i+1)+'</div>';
-    h+='<label class="edl">食糊者'+sel(S.seat.map(p=>[p,historyPlayerName(p)]),e.p,'data-chg="edW" data-f="p" data-w="'+i+'"')+'</label>';
-    h+='<label class="edl">自摸／出銃'+sel([['self','自摸']].concat(S.seat.filter(p=>p!==e.p).map(p=>[p,historyPlayerName(p)+' 出銃'])),e.self?'self':e.disc,'data-chg="edW" data-f="mode" data-w="'+i+'"')+'</label>';
+    h+='<label class="edl">食糊者'+sel(eligible.map(p=>[p,historyPlayerName(p)]),e.p,'data-chg="edW" data-f="p" data-w="'+i+'"')+'</label>';
+    h+='<label class="edl">自摸／出銃'+sel([['self','自摸']].concat(eligible.filter(p=>p!==e.p).map(p=>[p,historyPlayerName(p)+' 出銃'])),e.self?'self':e.disc,'data-chg="edW" data-f="mode" data-w="'+i+'"')+'</label>';
     h+='<label class="edl">牌型番數(不含莊家／連莊加番)<input type="number" min="0" step="1" style="width:100%" value="'+esc(e.total)+'" data-chg="edW" data-f="total" data-w="'+i+'"></label></div>';
   });
   const v=editWinners();let ok=false;
   if(v.err)h+='<div class="warn">'+esc(v.err)+'</div>';
   else{
     const rp=replayFrom(editRec.idx,v.ws);
-    const k=editRec.idx,sumD=(arr)=>{const b=[0,0,0,0];arr.forEach(x=>x.deltas.forEach((d,i)=>b[i]+=d));return b;};
+    const k=editRec.idx,sumD=(arr)=>{const b=Array(S.names.length).fill(0);arr.forEach(x=>x.deltas.forEach((d,i)=>{if(i<b.length)b[i]+=d;}));return b;};
     const oldC=sumD(S.history.slice(k)),newC=sumD(rp.recs);
-    const oldP=pendingBal(),newP=[0,0,0,0];rp.ledger.forEach(x=>{newP[x.to]+=x.amt;newP[x.from]-=x.amt;});
+    const oldP=pendingBal(),newP=Array(S.names.length).fill(0);rp.ledger.forEach(x=>{newP[x.to]+=x.amt;newP[x.from]-=x.amt;});
     h+='<div class="zl">重算由 #'+(k+1)+' 至 #'+S.history.length+'(共 '+rp.recs.length+' 筆)</div><div class="prev">';
-    h+=S.seat.map(p=>{
+    h+=S.names.map((_,p)=>{
       const o=oldC[p]+oldP[p],n=newC[p]+newP[p];
       return '<div><small>'+historyPlayerLabel(p)+'</small><b class="'+(n>=0?'pos':'neg')+'">'+esc(o)+' → '+esc(n)+'</b></div>';
     }).join('')+'</div><div class="hint">由 #'+(k+1)+' 起各筆淨變動合計(含未結拉數)的修改前後對照。</div>';
@@ -1853,7 +1860,7 @@ function viewHistory(){
     }
     const f=historyFinancials(idx);
     h+='<div class="zl">本局淨變動</div><div class="prev">';
-    h+=S.seat.map(p=>{
+    h+=S.names.map((_,p)=>p).filter(p=>S.seat.includes(p)||f.cash[p]!==0||(f.complete&&f.total[p]!==0)).map(p=>{
       const v=f.complete?f.total[p]:null;
       return '<div><small>'+historyPlayerLabel(p)+'</small><b'+(v==null?'':' class="'+(v>=0?'pos':'neg')+'"')+'>'+(v==null?'—':money(v))+'</b></div>';
     }).join('')+'</div>';
@@ -1878,17 +1885,17 @@ function viewHistory(){
   return h;
 }
 
-function totals(){ const c=balances(), p=pendingBal(); return [0,1,2,3].map(i=>c[i]+p[i]); }
+function totals(){ const c=balances(), p=pendingBal(); return c.map((n,i)=>n+p[i]); }
 function summaryText(){
   const c=balances(), p=pendingBal(), a=totals(); let t='麻雀結算(共 '+S.history.length+' 局)\n';
-  S.seat.forEach(i=>{ t+=S.names[i]+':已結算 '+money(c[i])+(isHK()?'':',未結拉數 '+money(p[i]))+',合計 '+money(a[i])+'\n'; });
+  S.names.forEach((name,i)=>{ if(S.seat.includes(i)||a[i]!==0)t+=name+':已結算 '+money(c[i])+(isHK()?'':',未結拉數 '+money(p[i]))+',合計 '+money(a[i])+'\n'; });
   const tr=M.transfers(a); if(tr.length){ t+='\n轉帳'+(isHK()?'':'(含未結拉數全額結清)')+':\n'; tr.forEach(x=>{ t+=S.names[x.from]+' → '+S.names[x.to]+' $'+x.amt+'\n'; }); }
   return t;
 }
 function viewSettle(){
   const c=balances(), p=pendingBal(), a=totals(); const tr=M.transfers(a);
   let h='<h3>累計輸贏</h3><table><tr><th>玩家</th><th>食糊局數</th><th>已結算</th>'+(isHK()?'':'<th>未結拉數</th>')+'<th>合計</th></tr>';
-  S.seat.forEach(i=>{ const wins=S.history.filter(r=>r.kind==='win'&&r.winners.some(w=>w.p===i)).length; h+='<tr><td>'+nm(i)+'</td><td>'+wins+'</td><td>'+money(c[i])+'</td>'+(isHK()?'':'<td>'+money(p[i])+'</td>')+'<td class="'+(a[i]>=0?'pos':'neg')+'"><b>'+money(a[i])+'</b></td></tr>'; });
+  S.names.forEach((name,i)=>{ if(!S.seat.includes(i)&&a[i]===0)return;const wins=S.history.filter(r=>r.kind==='win'&&r.winners.some(w=>w.p===i)).length; h+='<tr><td>'+nm(i)+(S.seat.includes(i)?'':'（已換出）')+'</td><td>'+wins+'</td><td>'+money(c[i])+'</td>'+(isHK()?'':'<td>'+money(p[i])+'</td>')+'<td class="'+(a[i]>=0?'pos':'neg')+'"><b>'+money(a[i])+'</b></td></tr>'; });
   h+='</table>';
   if(!isHK()) h+='<h3>未結算的拉</h3>'+ledgerHtml(false);
   h+='<h3>建議轉帳'+(isHK()?'':'(未結拉數按全額計)')+'</h3>';
@@ -1980,7 +1987,7 @@ function base_render(){
   if(jumpToResults){jumpToResults=false;const target=document.getElementById('result-top');if(target)target.scrollIntoView({block:'start'});}
 }
 function advance(keep,fromDraw){if(keep){if(!fromDraw)S.streak++;}else{S.streak=0;S.dealerSeat=(S.dealerSeat+1)%4;if(S.dealerSeat===0)S.wind=(S.wind+1)%4;}}
-function before(){ return {dealerSeat:S.dealerSeat,streak:S.streak,wind:S.wind}; }
+function before(){ return {dealerSeat:S.dealerSeat,streak:S.streak,wind:S.wind,seat:S.seat.slice()}; }
 function pushRec(o){ S.history.push(Object.assign({id:Date.now(),time:Date.now(),dealer:dealerPid(),streak:S.streak,wind:S.wind,before:before(),ledgerBefore:copyL(S.ledger),financePending:true,financeMode:S.game,rulesSnapshot:JSON.parse(JSON.stringify(S.cfg))},o)); }
 function collectCurrent(){
   derive();
@@ -2153,7 +2160,7 @@ function resetGameData(){try{localStorage.setItem(PREV_KEY,JSON.stringify(S));}c
       const beforeState=before();
       const recId=Date.now();
       const beforeLen=S.history.length+1;
-      pushRec({id:recId, kind:'draw',deltas:[0,0,0,0],events:[],before:beforeState,ledgerBefore:beforeLedger});
+      pushRec({id:recId, kind:'draw',deltas:Array(S.names.length).fill(0),events:[],before:beforeState,ledgerBefore:beforeLedger});
       if(isHK()) advance(false); else advance(S.cfg.drawKeeps,true);
       const afterTot=totals();
       const diffStr=afterTot.map((v,i)=>{ const d=v-beforeTot[i]; return d!==0?(S.names[i]+(d>0?'+':'')+d):''; }).filter(Boolean).join(' ');
@@ -2335,9 +2342,9 @@ case 'mode': {
       if(isHK()){
         const low=ws.filter(w=>minF>0&&w.total<minF);
         if(low.length){
-          const pen=hkRon(99),del=[0,0,0,0];
+          const pen=hkRon(99),del=Array(S.names.length).fill(0);
           if(!confirm(low.map(w=>S.names[w.p]+' 只有 '+w.total+' 番,不足 '+minF+' 番起糊').join('\n')+'\n每位當詐糊賠 '+pen+' 分給其餘三家，本局重來。確定記錄嗎？'))return;
-          low.forEach(w=>{del[w.p]-=3*pen;[0,1,2,3].forEach(q=>{if(q!==w.p)del[q]+=pen;});});
+          low.forEach(w=>{del[w.p]-=3*pen;S.seat.forEach(q=>{if(q!==w.p)del[q]+=pen;});});
           pushRec({kind:'settle',name:'詐糊(不足'+minF+'番):'+low.map(w=>S.names[w.p]).join('、'),deltas:del,events:[]});
           finishEntry('已記錄詐糊，本局重來',undoInfoForLast());break;
         }
@@ -2365,7 +2372,7 @@ case 'mode': {
     case 'payoff': {
       const r=S.ledger[+d.i]; if(!r) return;
       if(!confirm(S.names[r.from]+' 付清 '+S.names[r.to]+' $'+r.amt+'?')) return;
-      const del=[0,0,0,0]; del[r.from]-=r.amt; del[r.to]+=r.amt;
+      const del=Array(S.names.length).fill(0); del[r.from]-=r.amt; del[r.to]+=r.amt;
       pushRec({kind:'settle',name:'結清',deltas:del,events:[{t:'settle',from:r.from,to:r.to,amt:r.amt}]});
       S.ledger.splice(+d.i,1); toast('已結清'); break; }
     case 'payAll': {
@@ -2459,7 +2466,9 @@ function chg(k,el){
       case 'playerAvatar':if(PLAYER_EMOJIS.includes(v))playerDraft.avatars[+d.p]=v;break;
       case 'playerSeat':{
         const q=+d.s,p=+v,old=playerDraft.seat[q],other=playerDraft.seat.indexOf(p);
-        if(other<0)return;playerDraft.seat[other]=old;playerDraft.seat[q]=p;break;
+        if(!Number.isInteger(p)||p<0||p>=playerDraft.names.length)return;
+        if(other>=0)playerDraft.seat[other]=old;
+        playerDraft.seat[q]=p;break;
       }
       case 'playerDealer':playerDraft.dealerSeat=+v;break;
     }
@@ -2533,15 +2542,15 @@ function storyCanvas(){
   let date=''; try{ date=new Date().toLocaleDateString('zh-HK',{year:'numeric',month:'long',day:'numeric'}); }catch(e){ date=new Date().toISOString().slice(0,10); }
   g.fillStyle='#b9d6c4'; fit(date+' · '+gameLabel(S.game||'tw'),900,42,''); g.fillText(date+' · '+gameLabel(S.game||'tw'),W/2,310);
   g.font='38px '+STORY_FONT; g.fillText('食糊 '+wins+' 次',W/2,372);
-  const tot=totals(), order=[0,1,2,3].sort((a,b)=>tot[b]-tot[a]);
+  const tot=totals(), order=S.names.map((_,i)=>i).sort((a,b)=>tot[b]-tot[a]).slice(0,5), rowH=Math.min(180,Math.floor(840/order.length)), rowStep=rowH+20;
   const rr=(x,y,w,h,r)=>{ g.beginPath(); g.moveTo(x+r,y); g.lineTo(x+w-r,y); g.quadraticCurveTo(x+w,y,x+w,y+r); g.lineTo(x+w,y+h-r); g.quadraticCurveTo(x+w,y+h,x+w-r,y+h); g.lineTo(x+r,y+h); g.quadraticCurveTo(x,y+h,x,y+h-r); g.lineTo(x,y+r); g.quadraticCurveTo(x,y,x+r,y); g.closePath(); };
   let y=470;
   order.forEach((p,i)=>{
-    g.fillStyle='rgba(255,255,255,0.09)'; rr(90,y,900,180,28); g.fill();
-    g.textAlign='left'; g.fillStyle=th.acc; g.font='bold 64px '+STORY_FONT; g.fillText(String(i+1),130,y+112);
-    g.fillStyle='#eef5ef'; fit(String(S.names[p]),400,60,'bold'); g.fillText(String(S.names[p]),215,y+112);
-    const v=tot[p]; g.textAlign='right'; g.fillStyle=v>=0?'#7ee08f':'#ff8b8b'; g.font='bold 84px '+STORY_FONT; g.fillText((v>0?'+':'')+v,955,y+118);
-    y+=210;
+    g.fillStyle='rgba(255,255,255,0.09)'; rr(90,y,900,rowH,28); g.fill();
+    g.textAlign='left'; g.fillStyle=th.acc; g.font='bold '+Math.min(64,rowH*.36)+'px '+STORY_FONT; g.fillText(String(i+1),130,y+rowH*.63);
+    g.fillStyle='#eef5ef'; fit(String(S.names[p]),400,Math.min(60,rowH*.34),'bold'); g.fillText(String(S.names[p]),215,y+rowH*.63);
+    const v=tot[p]; g.textAlign='right'; g.fillStyle=v>=0?'#7ee08f':'#ff8b8b'; g.font='bold '+Math.min(84,rowH*.46)+'px '+STORY_FONT; g.fillText((v>0?'+':'')+v,955,y+rowH*.66);
+    y+=rowStep;
   });
   drawQR(g,110,1420,8);
   g.textAlign='left'; g.fillStyle='#eef5ef'; g.font='bold 46px '+STORY_FONT; g.fillText('掃描打開麻雀計番',470,1520);
@@ -2985,7 +2994,7 @@ function wildMult(){ return (isWild()&&S.cfg.wildNoMult&&S.cfg.wildMultN>1&&noJo
 function payRows(total){
   if(!E.self&&E.disc==null) return [];
   const dealer=dealerPid(),bonus=1+2*S.streak,fv=S.cfg.fanValue,m=wildMult();
-  const payers=E.self?[0,1,2,3].filter(p=>p!==E.winner):[E.disc];
+  const payers=E.self?S.seat.filter(p=>p!==E.winner):[E.disc];
   return payers.map(q=>{
     const extra=(q===dealer||E.winner===dealer)?bonus:0,fan=(total+extra)*m;
     return {payer:q,pattern:total,dealerFan:extra?1:0,streakFan:extra?2*S.streak:0,mult:m,fan:fan,amount:Math.round(fan*fv)};
@@ -3146,16 +3155,16 @@ function importBackupText(text){
   let j; try{ j=JSON.parse(text); }catch(e){ toast('不是有效的 JSON 檔'); return; }
   if(j&&j.kind==='fan-table'){ toast('這是番數表檔,請在「自訂番數表」匯入'); return; }
   const data=(j&&j.kind==='backup'&&j.data)?j.data:j;
-  if(!data||typeof data!=='object'||!Array.isArray(data.names)||!Array.isArray(data.history)){ toast('格式不符,不是本 App 的設定檔'); return; }
-  const okRec=data.history.every(r=>r&&typeof r==='object'&&Array.isArray(r.deltas)&&r.deltas.length===4&&r.deltas.every(x=>Number.isFinite(x)));
-  const okLed=(data.ledger==null)||(Array.isArray(data.ledger)&&data.ledger.every(r=>r&&[0,1,2,3].indexOf(r.from)>=0&&[0,1,2,3].indexOf(r.to)>=0&&Number.isFinite(r.amt)));
+  if(!data||typeof data!=='object'||!Array.isArray(data.names)||data.names.length<4||data.names.length>100||!Array.isArray(data.history)){ toast('格式不符,不是本 App 的設定檔'); return; }
+  const okRec=data.history.every(r=>r&&typeof r==='object'&&Array.isArray(r.deltas)&&r.deltas.length>=4&&r.deltas.length<=Math.min(100,data.names.length)&&r.deltas.every(x=>Number.isFinite(x)));
+  const okLed=(data.ledger==null)||(Array.isArray(data.ledger)&&data.ledger.every(r=>r&&Number.isInteger(r.from)&&r.from>=0&&r.from<Math.min(100,data.names.length)&&Number.isInteger(r.to)&&r.to>=0&&r.to<Math.min(100,data.names.length)&&Number.isFinite(r.amt)));
   if(!okRec||!okLed){ toast('檔案內的紀錄格式不符,已取消匯入'); return; }
   if(!confirm('匯入會覆蓋目前的玩家、紀錄與設定(現有的自訂番數表會保留)。現有資料會先存為「上一場」。要繼續嗎?')) return;
   const keep=S.cfg.customTables;
   try{ localStorage.setItem(PREV_KEY,JSON.stringify(S)); }catch(e){}
   const d=JSON.parse(JSON.stringify(data));
-  d.names=[0,1,2,3].map(i=>String(d.names[i]==null?('玩家'+(i+1)):d.names[i]).slice(0,10));
-  if(!Array.isArray(d.seat)||d.seat.length!==4||[0,1,2,3].some(x=>d.seat.indexOf(x)<0)) d.seat=[0,1,2,3];
+  d.names=Array.from({length:Math.max(4,Math.min(100,d.names.length))},(_,i)=>String(d.names[i]==null?('玩家'+(i+1)):d.names[i]).slice(0,10));
+  if(!Array.isArray(d.seat)||d.seat.length!==4||new Set(d.seat).size!==4||d.seat.some(x=>!Number.isInteger(x)||x<0||x>=d.names.length)) d.seat=[0,1,2,3];
   ['dealerSeat','wind'].forEach(k=>{ if(!(d[k]>=0&&d[k]<=3)) d[k]=0; });
   if(!(d.streak>=0)) d.streak=0;
   S=norm(d);
@@ -3356,7 +3365,7 @@ const uc=x=>JSON.parse(JSON.stringify(x));
 const ub=(n,a,attrs='',cls='')=>'<button type="button" data-act="'+a+'" class="'+cls+'" '+attrs+'>'+n+'</button>';
 function up(p,n,a='uiPage'){n=Math.max(1,n);return n<=1?'':'<div class="u-pager">'+ub('‹',a,'data-d="-1"'+(p<=0?' disabled':''))+'<small>'+(p+1)+' / '+n+'</small>'+ub('›',a,'data-d="1"'+(p>=n-1?' disabled':''))+'</div>';}
 function uPagerSlot(p,n,a){return '<div class="u-pager-slot'+(n<=1?' empty':'')+'">'+(n<=1?'<span>1 / 1</span>':up(p,n,a))+'</div>';}
-function uBalance(a){return '<div class="prev">'+S.seat.map(p=>'<div><small>'+playerLabel(p)+'</small><b class="'+(a&&a[p]<0?'neg':'pos')+'">'+(a?money(a[p]):'—')+'</b></div>').join('')+'</div>';}
+function uBalance(a){return '<div class="prev">'+S.names.map((_,p)=>p).filter(p=>S.seat.includes(p)||!!a&&a[p]!==0).map(p=>'<div><small>'+historyPlayerLabel(p)+'</small><b class="'+(a&&a[p]<0?'neg':'pos')+'">'+(a?money(a[p]):'—')+'</b></div>').join('')+'</div>';}
 function uiValidResume(x){if(!x||!['pick','method','payer','hand'].includes(x.entryStep))return null;return {entryStep:x.entryStep,mode:['pick','meld','jmeld','win','flowers','flags'].includes(x.mode)?x.mode:'pick',shapeDone:!!x.shapeDone,review:['fans','pay','adjust','image','quick'].includes(x.review)?x.review:'fans',page:Number.isInteger(x.page)&&x.page>=0?x.page:0,flagPage:Number.isInteger(x.flagPage)&&x.flagPage>=0?x.flagPage:0,quickPage:Number.isInteger(x.quickPage)&&x.quickPage>=0?x.quickPage:0};}
 function uiCurrentLocation(){return {entryStep,mode:E.mode,shapeDone:!!E.shapeDone,review:uiReview,page:uiPage,flagPage:uiFlagPage,quickPage:uiQuickPage};}
 function uiCaptureResume(){if(tab==='calc')uiResume=uiCurrentLocation();return uiResume||uiCurrentLocation();}
@@ -3439,7 +3448,7 @@ if(stage==='players'){title='確認本場玩家';body='<div class="u-stack">'+S.
  if(stage==='summary'){title='開局摘要';body='<div class="card"><h3>'+esc(gameName())+'</h3><p>'+(isHK()?'起糊 '+S.cfg.hk.minFan+' 番':'每番 $'+S.cfg.fanValue+' · 起糊 '+S.cfg.minFan+' 番')+'</p><p>莊 '+playerLabel(dealerPid())+'</p></div><div class="grid2">'+S.seat.map((p,i)=>'<div class="card">'+WIND[i]+' '+playerLabel(p)+'</div>').join('')+'</div>';back='players';next='start';}
  return uFrame(title,body,pager+'<div class="btnrow">'+ub(stage==='ask'?'取消':'返回','uiStage','data-stage="'+back+'"')+(next?ub(stage==='summary'?'確認開局':stage==='table'?'確認番表，下一步':'下一步','uiStage','data-stage="'+next+'"','primary'):'')+'</div>');}
 function uTable(){const a=tableDisplayBalances(),card=i=>{const p=S.seat[i],dealer=p===dealerPid(),starter=Number.isInteger(S.startDealerPid)&&p===S.startDealerPid;return '<button class="u-seat '+(dealer?'dealer':'')+'" style="position:relative;'+(dealer?'border:2px solid var(--acc,#e6b422);box-shadow:0 0 0 1px var(--acc,#e6b422);':'')+'" data-act="uiPlayer" data-p="'+p+'"><small>'+windOf(p)+'</small>'+(dealer?'<span style="position:absolute;top:4px;right:4px;display:inline-flex;align-items:center;justify-content:center;width:25px;height:31px;border-radius:5px;background:#e6b422;color:#201b0a;font-size:17px;font-weight:700;border-bottom:3px solid #a67d12">莊</span>':'')+'<span class="u-avatar">'+avatar(p)+'</span><span>'+nm(p)+'</span>'+(starter?'<small style="color:var(--acc,#e6b422)">起莊</small>':'')+'<b class="'+(a[p]<0?'neg':'pos')+'">'+money(a[p])+'</b>'+(dealer&&S.streak>0?'<small style="color:var(--acc,#e6b422)">連莊 ×'+S.streak+'</small>':'')+'</button>';};return '<p class="u-caption">'+esc(gameLabel(S.game))+'</p><div class="u-board"><div></div>'+card(2)+'<div></div>'+card(3)+'<div class="u-middle"><span class="mt hon" style="width:40px;height:54px;min-width:40px;min-height:54px"><b>'+WIND[S.wind]+'</b></span><span style="font-weight:700;color:var(--acc,#e6b422)">'+WIND[S.wind]+'圈</span>'+ub('流局','draw')+'</div>'+card(1)+'<div></div>'+card(0)+'<div></div></div><div class="btnrow">'+(!isHK()?ub('未結拉數 '+S.ledger.length+' 筆','uiLedger'):'')+'</div>';}
- function uTableFooter(){return '<div class="btnrow">'+ub('記錄賞罰','uiInstant')+(uiCanResume()? ub('繼續輸入','uiContinue','','primary')+ub('重新開始輸入','clearEntry'):ub('記錄食糊','uiWinner','','primary'))+'</div>';}
+ function uTableFooter(){return '<div class="btnrow">'+ub('記錄賞罰','uiInstant')+(uiCanResume()? ub('繼續輸入','uiContinue','','primary')+ub('重新開始輸入','clearEntry'):ub('記錄食糊','uiWinner','','primary'))+(S.game&&!uiCanResume()?ub('中途換人','uiSwapPlayer'):'')+'</div>';}
 function uEntry(){let h='<section class="u-flow"><p class="u-caption">'+WIND[S.wind]+'風圈 · 莊 '+playerLabel(dealerPid())+'</p>';if(pending.length)h+='<p>本局已加入 '+pending.length+' 位</p>';
  if(entryStep==='pick'){const target=pending.find(w=>w.quick)?.quickTarget,needsMore=target&&pending.length<target,atTarget=target&&pending.length>=target;h+='<h3>誰食糊？</h3><div class="u-winners">'+S.seat.map(p=>ub('<span class="u-avatar">'+avatar(p)+'</span>'+nm(p),'startWinner','data-p="'+p+'"'+(pending.some(w=>w.p===p)||(pending.length&&pending[0].disc===p)||pending.length>=3||atTarget?' disabled':''))).join('')+'</div>'+(needsMore?'<p class="hint">已選'+(target===2?'雙響':'三響')+'，請再選 '+(target-pending.length)+' 位食糊者。</p>':'')+(pending.length&&!needsMore?ub('確認本局','confirm','','primary'):'');}
  else if(entryStep==='method')h+='<h3>'+playerLabel(E.winner)+' 食糊</h3><div class="seg two">'+ub('自摸','chooseMethod','data-v="self"')+ub('別家出銃','chooseMethod','data-v="ron"')+'</div>'+ub('改選食糊者','entryPick');
@@ -3722,11 +3731,49 @@ case 'uiOpenSavedSources':uiPage=0;act('uiSourceList',{v:'saved'});return true;
  case 'uiPage':case 'uiRulePage':uiPage=Math.max(0,uiPage+(+d.d));break;
  case 'uiTheme':uPopup('顏色與字體',uThemes(),ub('完成','uiClose'));break;
  case 'uiBack':if(uiWizard){act('uiStage',{stage:'cancel'});return true;}if(tab==='calc')uiResume=uiCurrentLocation();if(tab==='settings'&&uiSetting!=='menu'){uiSetting='menu';uiPage=0;}else setTab('table');uiModal=null;break;
-case 'uiPlayer':uPopup(S.names[+d.p],'<div class="u-stack">'+(uiCanResume()?ub('繼續輸入','uiContinue','','primary'):ub('食糊／自摸','startWinner','data-p="'+d.p+'"','primary'))+ub('記錄賞罰','uiInstant','data-p="'+d.p+'"')+ub('編輯玩家','uiEditPlayer','data-p="'+d.p+'"')+ub('換位','uiSeats')+'</div>');break;
+case 'uiPlayer':uPopup(S.names[+d.p],'<div class="u-stack">'+(uiCanResume()?ub('繼續輸入','uiContinue','','primary'):ub('食糊／自摸','startWinner','data-p="'+d.p+'"','primary'))+ub('記錄賞罰','uiInstant','data-p="'+d.p+'"')+ub('編輯玩家','uiEditPlayer','data-p="'+d.p+'"')+ub('換位','uiSeats')+(!uiCanResume()&&S.game?ub('中途換人','uiSwapPlayer','data-seat="'+S.seat.indexOf(+d.p)+'"'):'')+'</div>');break;
 case 'uiEditPlayer':uPopup('編輯玩家',
   '<label>名稱<input id="edit-player-name" maxlength="10" data-player-edit-name data-p="'+d.p+'" value="'+esc(S.names[+d.p])+'"></label>'+
   '<label>Emoji<select id="edit-player-avatar" data-player-edit-avatar data-p="'+d.p+'">'+PLAYER_EMOJIS.map(e=>'<option'+(e===S.avatars[+d.p]?' selected':'')+'>'+e+'</option>').join('')+'</select></label>',
   ub('完成','uiSavePlayer','data-p="'+d.p+'"','primary'));break;
+case 'uiSwapPlayer':{
+  if(!S.game){toast('請先開始牌局');break;}
+  if(uiCanResume()||hasEntryDraft()||pending.length||E.winner!=null){toast('請先完成或放棄目前這手，再進行換人');break;}
+  const seat=Number.isInteger(+d.seat)&&+d.seat>=0&&+d.seat<4?+d.seat:0;
+  const reserves=S.names.map((name,p)=>({name,p})).filter(x=>!S.seat.includes(x.p));
+  const choices=[['new','新增代打玩家']].concat(reserves.map(x=>[x.p,avatar(x.p)+' '+nm(x.p)]));
+  uPopup('中途換人',
+    '<p class="hint">被換出的玩家既有分數及未結拉數會留在原帳；代打者只承擔接替後的新收付。</p>'+
+    '<label>替換座位<select id="swap-seat">'+S.seat.map((p,i)=>'<option value="'+i+'"'+(i===seat?' selected':'')+'>'+WIND[i]+'位 · '+esc(nm(p))+'</option>').join('')+'</select></label>'+
+    '<label>換入玩家<select id="swap-player">'+choices.map(x=>'<option value="'+x[0]+'">'+esc(x[1])+'</option>').join('')+'</select></label>'+
+    '<label>新增代打玩家名稱<input id="swap-name" maxlength="10" autocomplete="off" placeholder="選擇「新增代打玩家」時填寫"></label>'+
+    '<label>新增玩家 Emoji<select id="swap-avatar">'+PLAYER_EMOJIS.map((x,i)=>'<option'+(x===PLAYER_EMOJIS[(S.names.length)%PLAYER_EMOJIS.length]?' selected':'')+'>'+x+'</option>').join('')+'</select></label>',
+    ub('取消','uiClose')+ub('確認換人','uiApplySwap','','primary'));
+  break;
+}
+case 'uiApplySwap':{
+  if(uiCanResume()||hasEntryDraft()||pending.length||E.winner!=null){toast('請先完成或放棄目前這手，再進行換人');break;}
+  const seatEl=document.getElementById('swap-seat'),playerEl=document.getElementById('swap-player'),nameEl=document.getElementById('swap-name'),avatarEl=document.getElementById('swap-avatar');
+  const seat=Number(seatEl?.value),choice=playerEl?.value;
+  if(!Number.isInteger(seat)||seat<0||seat>3||!Number.isInteger(S.seat[seat])){toast('座位選擇無效');break;}
+  let replacement;
+  if(choice==='new'){
+    const name=(nameEl?.value||'').trim().slice(0,10);
+    if(!name){toast('請輸入代打玩家名稱');break;}
+    if(S.names.length>=100){toast('玩家名單已達上限');break;}
+    if(S.names.some(x=>x.trim().toLocaleLowerCase()===name.toLocaleLowerCase())){toast('已有相同玩家名稱，請選擇名單中的玩家');break;}
+    replacement=S.names.length;S.names.push(name.slice(0,10));
+    S.avatars.push(PLAYER_EMOJIS.includes(avatarEl?.value)?avatarEl.value:DEFAULT_AVATARS[replacement%DEFAULT_AVATARS.length]);
+  }else{
+    replacement=Number(choice);
+    if(!Number.isInteger(replacement)||replacement<0||replacement>=S.names.length||S.seat.includes(replacement)){toast('換入玩家選擇無效');break;}
+  }
+  const outgoing=S.seat[seat];
+  S.seat[seat]=replacement;
+  uiModal=null;
+  toast(S.names[outgoing]+' 已由 '+S.names[replacement]+' 接替；原帳務保留');
+  break;
+}
   case 'uiSeats':
   uPopup('調整座位',
     '<div class="grid2" id="seat-adjust-grid">'+
