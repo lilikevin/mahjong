@@ -1,6 +1,6 @@
 # 麻雀計番
 
-麻雀計番是一款提供繁體中文介面的手機優先網頁應用程式，支援港式台牌、港式台牌百搭及廣東牌的計番與牌局結算。程式版本：2.0.30。
+麻雀計番是一款提供繁體中文介面的手機優先網頁應用程式，支援港式台牌、港式台牌百搭及廣東牌的計番與牌局結算。程式版本：2.0.31。
 
 ## 開始使用
 
@@ -8,7 +8,7 @@
 
 在 iPhone 上可用 Safari 開啟網站，依照首次開啟時的提示，透過「分享」→「加入主畫面」建立捷徑。瀏覽器分頁與主畫面 App 的本機資料可能分開保存；需要轉移資料時，請先在原處匯出備份，再於新處匯入。
 
-程式會在開啟及重新回到前景時檢查 `version.json`，並使用 Service Worker 快取主要程式資源以支援離線開啟。選擇「立即升級」時，程式會重新下載最新版本資源、清除本 App 的 Service Worker 快取並重新載入；玩家資料儲存在本機，不會因升級而清除。發布新版本時，請同步更新 `app.js` 的 `APP_VERSION`、`version.json` 的版本及日期、`sw.js` 的快取名稱與資源版本字串、`wild-worker.js` 的引擎版本字串，以及入口 HTML 的 CSS／JavaScript／manifest 資源版本字串。
+程式會在開啟及重新回到前景時檢查 `version.json`，並使用 Service Worker 快取主要程式資源以支援離線開啟。版本檢查只走網路，不寫入 Service Worker 快取。選擇「立即升級」時，程式會重新下載最新版本資源、清除本 App 的 Service Worker 快取並重新載入；玩家資料儲存在本機，不會因升級而清除。發布版本時執行 `node version-bump.js 2.0.32`（換成新的遞增版本號），腳本會同步入口、模組、Service Worker、Worker、manifest 與更新日期。
 
 ## 功能
 
@@ -32,17 +32,21 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `index.html` | 網站入口 |
-| `app.js`、`app.css` | 主要介面與互動程式 |
-| `app.html` | 次要入口頁 |
-| `legacy-app-v1.js` | 舊版 1.x 程式，保留作相容參考，不是目前入口 |
+| `app.js`、`ui.js`、`app.css` | 啟動程式、主要介面與樣式 |
+| `storage.js` | 本機資料載入與正規化 |
+| `settlement.js` | 結算、拉數帳本及莊家輪轉計算 |
+| `share-card.js` | Canvas 結算分享圖 |
+| `app.html` | 與首頁功能一致的替代入口 |
 | `mj-core.js`、`engine*.js` | 共用牌型分析及各番表／玩法引擎 |
 | `wild-worker.js` | 百搭牌型背景搜尋 |
 | `manifest.json`、`icon-*.png` | 主畫面捷徑及圖示資源 |
 | `version.json` | 線上版本檢查資訊 |
 | `sw.js` | Service Worker 快取設定 |
 | `t_sup_check.js` | 檢查番表不複合規則引用的 Node.js 小工具 |
+| `settlement.test.js` | 純 JavaScript 結算回歸測試 |
+| `version-bump.js` | 同步版本號與更新日期 |
 
-部署時建議以 `index.html` 作為首頁，並將本 repository 的檔案一併發布。
+部署時建議以 `index.html` 作為首頁，並將本 repository 的檔案一併發布。修改結算規則後，執行 `node settlement.test.js` 與 `node t_sup_check.js`。
 
 
 

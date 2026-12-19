@@ -1,12 +1,9 @@
 (function(root){
 'use strict';
-const SUITS=['萬','筒','索'], HON='東南西北中發白';
-const tName=i=>i<27?(i%9+1)+SUITS[(i/9)|0]:HON[i-27];
-const suitOf=i=>i<27?((i/9)|0):3;
-const numOf=i=>i<27?(i%9+1):0;
-const isHon=i=>i>=27;
-const FLOWERS=['春','夏','秋','冬','梅','蘭','菊','竹'];
-const YAO=[0,8,9,17,18,26,27,28,29,30,31,32,33];
+const CORE=root.MJCORE||(typeof require==='function'?require('./mj-core.js'):null);
+if(!CORE)throw new Error('mj-core.js must load before engine2.js');
+const {SUITS,HON,FLOWERS,YAO,tName,suitOf,numOf,isHon,decompose,isShisan,budaInfo,isBuda}=CORE;
+const isLik2=cnt=>CORE.isLik(cnt,'legacy');
 /* 香港麻雀協會《港式十六張新章麻雀總例》(2025-07-28 修訂)番種詳述 */
 const RAW=[
 ['zimo','自摸',1],['menqing','門清',5],['menmo','門摸',5],['ting','叮牌',5],['menting','門叮',15],['jishi','即食',5],
@@ -91,69 +88,6 @@ function valueOf(R,it){
   if(it.id==='weipai') return r.fan*Math.pow(2,Math.max(1,(it.n||2)-1));
   const u=(it.closed&&r.fanC!=null)?r.fanC:r.fan; return u*(it.n===undefined?1:it.n);
 }
-function decompose(cnt,nSets){
-  const res=[];
-  for(let p=0;p<34;p++){
-    if(cnt[p]<2) continue;
-    cnt[p]-=2;
-    const sets=[];
-    (function rec(){
-      let i=0; while(i<34&&cnt[i]===0) i++;
-      if(i===34){ if(sets.length===nSets) res.push({pair:p,sets:sets.map(s=>({t:s.t,tile:s.tile}))}); return; }
-      if(sets.length>=nSets) return;
-      if(cnt[i]>=3){ cnt[i]-=3; sets.push({t:'pung',tile:i}); rec(); sets.pop(); cnt[i]+=3; }
-      if(i<27&&numOf(i)<=7&&cnt[i+1]>0&&cnt[i+2]>0){ cnt[i]--;cnt[i+1]--;cnt[i+2]--; sets.push({t:'chow',tile:i}); rec(); sets.pop(); cnt[i]++;cnt[i+1]++;cnt[i+2]++; }
-    })();
-    cnt[p]+=2;
-  }
-  return res;
-}
-function isLik2(cnt){ let three=0; for(const c of cnt){ if(c===0||c===2||c===4) continue; if(c===3) three++; else return false; } return three===1; }
-function isShisan(cnt){
-  const isY=t=>YAO.indexOf(t)>=0;
-  if(!YAO.every(t=>cnt[t]>=1)) return false;
-  const c=cnt.slice();
-  const ok=()=>{ let tot=0,dbl=0; for(let t=0;t<34;t++){ if(c[t]>0&&!isY(t)) return false; if(isY(t)){ if(c[t]===2) dbl++; else if(c[t]!==1) return false; tot+=c[t]; } } return tot===14&&dbl===1; };
-  for(let t=0;t<34;t++){
-    if(c[t]>=3){ c[t]-=3; const r=ok(); c[t]+=3; if(r) return true; }
-    if(t<27&&numOf(t)<=7&&c[t]>0&&c[t+1]>0&&c[t+2]>0){ c[t]--;c[t+1]--;c[t+2]--; const r=ok(); c[t]++;c[t+1]++;c[t+2]++; if(r) return true; }
-  }
-  return false;
-}
-
-
-function budaInfo(cnt, flags){
-  const mode = (flags&&flags.budaMode) || (typeof M!=='undefined'&&M.BUDA_MODE) || (typeof self!=='undefined'&&self.BUDA_MODE) || 'strict';
-  const minGap = mode==='loose' ? 2 : 3;
-  let dbl=0,tot=0; const sets=[];
-  for(let t=27;t<34;t++){ if(cnt[t]<1||cnt[t]>2) return null; if(cnt[t]===2) dbl++; tot+=cnt[t]; }
-  for(let su=0;su<3;su++){
-    const ns=[];
-    for(let n=1;n<=9;n++){ const c=cnt[su*9+n-1]; if(c>2) return null; if(c>=1){ ns.push(n); if(c===2) dbl++; tot+=c; } }
-    if(ns.length<1) return null;
-    if(mode==='strict' && ns.length!==3) return null;
-    for(let i=0;i<ns.length;i++) for(let j=i+1;j<ns.length;j++) if(ns[j]-ns[i] < minGap) return null;
-    sets.push(ns);
-  }
-  if(!(dbl===1&&tot===17)) return null;
-  const keys=sets.map(a=>a.join(','));
-  return {sets, isLong: keys.every(k=>['1,4,7','2,5,8','3,6,9'].includes(k)) && new Set(keys).size===3, isFeng: new Set(keys).size===1 };
-}
-function isBuda(cnt, flags){
-  const mode = (flags&&flags.budaMode) || (typeof M!=='undefined'&&M.BUDA_MODE) || (typeof self!=='undefined'&&self.BUDA_MODE) || 'strict';
-  const minGap = mode==='loose' ? 2 : 3;
-  let dbl=0,tot=0;
-  for(let t=27;t<34;t++){ if(cnt[t]<1||cnt[t]>2) return false; if(cnt[t]===2) dbl++; tot+=cnt[t]; }
-  for(let su=0;su<3;su++){
-    const ns=[];
-    for(let n=1;n<=9;n++){ const c=cnt[su*9+n-1]; if(c>2) return false; if(c>=1){ ns.push(n); if(c===2) dbl++; tot+=c; } }
-    if(ns.length<1) return false;
-    if(mode==='strict' && ns.length!==3) return false;
-    for(let i=0;i<ns.length;i++) for(let j=i+1;j<ns.length;j++) if(ns[j]-ns[i] < minGap) return false;
-  }
-  return dbl===1&&tot===17;
-}
-
 function placements(D,w){
   const out=[];
   if(D.pair===w) out.push({kind:'pair',idx:-1});
