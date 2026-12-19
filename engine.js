@@ -25,7 +25,7 @@ function decompose(cnt,nSets){
   }
   return res;
 }
-function isLik(cnt){ let t=0,p=0; for(const c of cnt){ if(c===0) continue; if(c===3) t++; else if(c===2) p++; else return false; } return t===1&&p===7; }
+function isLik(cnt){ let t=0,p=0; for(const c of cnt){ if(c===0) continue; if(c===3) t++; else if(c===2) p++; else if(c===4) p+=2; else return false; } return t===1&&p===7; }
 function isShisan(cnt){
   const isY=t=>YAO.indexOf(t)>=0;
   if(!YAO.every(t=>cnt[t]>=1)) return false;
