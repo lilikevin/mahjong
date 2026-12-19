@@ -1,7 +1,7 @@
 window.MJUI={init:function(){
 'use strict';
 if(!window.MJ){const a=document.getElementById('app');if(a)a.textContent='計番引擎未能載入，請確認 engine.js 已上傳。';return;}
-const APP_VERSION='2.0.31';
+const APP_VERSION='2.0.32';
 const DEV_IG='kevinli999';
 let M=window.MJ;
 const KEY='mj_v2_full_merge_1';
@@ -3567,7 +3567,7 @@ if(uiSetting==='tables'){const v=uTableView();return {body:v.html,footer:v.pager
  function uLedger(){const n=Math.max(1,Math.ceil(S.ledger.length/3));uiDebtPage=Math.min(uiDebtPage,n-1);uPopup('未結拉數',S.ledger.slice(uiDebtPage*3,uiDebtPage*3+3).map((x,i)=>'<div class="card"><p>'+nm(x.from)+' 欠 '+nm(x.to)+' $'+x.amt+'（拉'+x.k+'口）</p>'+ub('結清','payoff','data-i="'+(uiDebtPage*3+i)+'"')+'</div>').join('')||'<p>無未結拉數。</p>',up(uiDebtPage,n,'uiDebtPage'));}
 function render(){if(window.__UI_TEST__)return;derive();applyTheme();document.body.classList.toggle('editor-open',!uiWizard&&editorActive());let html;
  if(uiWizard)html=uWizardView();else if(!S.game||tab==='chooser')html=uFrame('開始新牌局',uChooser());else if(editorActive())html=editorHtml();else{let title='牌桌',v;if(tab==='calc'){title='記錄食糊';v=uResult();}else if(['history','settle'].includes(tab)){title='歷史與結算';v=tab==='history'?uHistory():uSettle();v.body='<div class="btnrow">'+ub('歷史','tab','data-v="history"',tab==='history'?'on':'')+ub('結算','tab','data-v="settle"',tab==='settle'?'on':'')+'</div>'+v.body;}else if(['settings','players'].includes(tab)){title='高級設置';v=uSettings();}else v={body:uTable(),footer:uTableFooter()};html=uFrame(title,v.body,v.footer);}
- if(uiModal?.title==='即時籌碼／罰則')uiModal.body=viewInstantControls();document.getElementById('app').innerHTML=html+uDialog()+(editRec?editModalHtml():'')+(storyImg?'<div class="u-backdrop"><div class="u-dialog"><img style="max-width:100%;max-height:75dvh;object-fit:contain" src="'+storyImg+'">'+ub('關閉','closeStory')+'</div></div>':'');if(editorActive()&&!uiWizard)fitEditor();restoreUiFocus();}
+ if(uiModal?.title==='即時籌碼／罰則')uiModal.body=viewInstantControls();if(uiModal?.title==='手動調整')uiModal.body=adjustUI();document.getElementById('app').innerHTML=html+uDialog()+(editRec?editModalHtml():'')+(storyImg?'<div class="u-backdrop"><div class="u-dialog"><img style="max-width:100%;max-height:75dvh;object-fit:contain" src="'+storyImg+'">'+ub('關閉','closeStory')+'</div></div>':'');if(editorActive()&&!uiWizard)fitEditor();restoreUiFocus();}
 
 function uiAction(a,d){
  if(a==='close-panel'||a==='close')a='uiClose';

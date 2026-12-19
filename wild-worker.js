@@ -1,6 +1,6 @@
 /* Exact candidate enumeration; cancellation terminates the worker. */
 'use strict';
-importScripts('mj-core.js?v=2.0.31','engine.js?v=2.0.31','engine2.js?v=2.0.31','engine4.js?v=2.0.31','engine_wild.js?v=2.0.31');
+importScripts('mj-core.js?v=2.0.32','engine.js?v=2.0.32','engine2.js?v=2.0.32','engine4.js?v=2.0.32','engine_wild.js?v=2.0.32');
 onmessage=function(event){
  try{
  const {inp,over={},excluded=[]}=event.data||{};
