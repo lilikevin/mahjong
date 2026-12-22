@@ -383,6 +383,7 @@ const SUP1={
  ziyise:['duidui','hundaiyao','qingdaiyao','quewu','zi'],
  qingdaiyao:['quewu','hundaiyao'], hundaiyao:['quewu'],
  an3:['an2'], an4:['an2','an3'], an5:['duidui','an2','an3','an4'],
+ kankan:['an5','menqing'],
  lian5:['duidui'], xlian6:['duidui','qingyise'],
  qinglong:['laoshaoshang'], quanqiu:['dudu','jiadu','banqiu'], qimen:['wumen'],
  wuzihua_pinghu:['pinghu','wuzihua'], menqing_zimo:['zimo','menqing'],

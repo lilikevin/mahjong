@@ -55,6 +55,7 @@ const SUP={
  sanbu4:['sanbu3'], sanbu5:['pinghu','sanbu3','sanbu4'],
  yibu4:['yibu3'], yibu5:['pinghu','yibu3','yibu4','lianhuantao'], jinmen:['lianhuantao'],
  an3:['an2'], an4:['an2','an3'], an5:['duidui','an2','an3','an4'], kankan:['menqing','duidui','an2','an3','an4','an5'],
+ ziyise:['duidui'],
  shuanglaoshaoke:['shuangtongke','laoshaoke'], dlian5:['duidui'], xlian6:['duidui','qingyise'],
  duanyao:['wuzi'], quandaiyao:['wuzi','quewu','hundaiyao'], qingyaojiu:['wuzi','quewu','quandaiyao','hunyaojiu','hundaiyao'],
  hunyaojiu:['hundaiyao'], quewu:['wuzi'], manting:['wuzi','hunmanting'],
